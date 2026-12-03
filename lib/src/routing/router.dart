@@ -197,6 +197,13 @@ class Router {
   /// Routes grouped by HTTP method, then by first segment.
   final Map<String, _MethodRoutes> _routesByMethod = {};
 
+  /// Routes without `:param` or `*`, by method and then by path in its
+  /// plain form (`/users/me`), found with one lookup instead of splitting
+  /// the request path. Only a route that no earlier one could also match is
+  /// here, since the first registered match wins; any path not here, such as
+  /// `/users/me/`, is matched the usual way.
+  final Map<String, Map<String, _CompiledRoute>> _exactByMethod = {};
+
   /// Flat list for MethodNotAllowed lookup.
   final List<_CompiledRoute> _allRoutes = [];
 
@@ -209,9 +216,18 @@ class Router {
         ] {
     for (final route in routes) {
       final compiled = _CompiledRoute(route, _allRoutes.length);
-      _routesByMethod
-          .putIfAbsent(route.method.toUpperCase(), _MethodRoutes.new)
-          .add(compiled);
+      final method = route.method.toUpperCase();
+      final methodRoutes =
+          _routesByMethod.putIfAbsent(method, _MethodRoutes.new);
+      final pattern = compiled.pattern;
+      // Checked before this route is added: a match now is an earlier route.
+      if (!pattern.hasWildcard &&
+          pattern.paramNames.every((name) => name == null) &&
+          methodRoutes.match(pattern.segments) == null) {
+        (_exactByMethod[method] ??= {})['/${pattern.segments.join('/')}'] =
+            compiled;
+      }
+      methodRoutes.add(compiled);
       _allRoutes.add(compiled);
     }
   }
@@ -223,6 +239,13 @@ class Router {
   /// When [isUpgradeRequest] is true, only WebSocket routes are checked.
   RouteMatchResult match(String method, String path,
       {bool isUpgradeRequest = false}) {
+    final normalizedMethod = method.toUpperCase();
+
+    if (!isUpgradeRequest) {
+      final exact = _exactByMethod[normalizedMethod]?[path];
+      if (exact != null) return Matched(route: exact.route, params: {});
+    }
+
     // Empty segments are dropped, so '/users/' and '/users' are the same.
     final segments = _segments(path);
 
@@ -238,8 +261,6 @@ class Router {
       }
       return NotFound();
     }
-
-    final normalizedMethod = method.toUpperCase();
 
     // HEAD falls back to GET routes (HTTP spec requirement).
     final match = _routesByMethod[normalizedMethod]?.match(segments) ??

@@ -9,6 +9,9 @@ const int _detachedState = 4; // Handed over, e.g. to a WebSocket.
 const int _closingState = 5; // Finishing writes, then closing.
 const int _closed = 6;
 
+/// [_Connection._since] when nothing reads it.
+const int _unset = -1;
+
 /// One HTTP/1.1 connection: reads requests one at a time, and keeps whatever
 /// follows a request (a pipelined one) until its response is done, so that
 /// responses always go out in order.
@@ -22,7 +25,8 @@ class _Connection {
 
   int _state = _idle;
 
-  /// When [_state] was entered, on the server's clock.
+  /// When [_state] was entered, on the server's clock, or [_unset] in
+  /// states whose start time is never read.
   int _since;
 
   /// Bytes received but not processed yet, starting at index 0.
@@ -144,7 +148,10 @@ class _Connection {
               offset++;
             }
             if (offset == b.length) break loop;
-            _enter(_readingHead);
+            // The clock is read only if the head turns out to be partial
+            // (below): a head that arrives whole is never timed.
+            _state = _readingHead;
+            _since = _unset;
             _scanFrom = offset;
 
           case _readingHead:
@@ -153,6 +160,8 @@ class _Connection {
               if (b.length - offset > _server.options.maxHeaderBytes) {
                 throw const _HttpError(431, 'Request header too large');
               }
+              // From the first part, for EngineOptions.headerTimeout.
+              if (_since == _unset) _since = _server._now;
               final rest = Uint8List.sublistView(b, offset);
               _pending = rest;
               _scanFrom = rest.length > 3 ? rest.length - 3 : 0;
@@ -412,6 +421,31 @@ class _Connection {
     _socket.writeEventsEnabled = true;
   }
 
+  /// Writes `buffer[0, length)` from a buffer the caller reuses as soon as
+  /// this returns. Only what the socket does not take at once is copied, to
+  /// be queued; usually that is nothing.
+  void _writeReused(Uint8List buffer, int length) {
+    if (_state == _closed || length == 0) return;
+    if (_queue.isNotEmpty) {
+      _queue.add(Uint8List(length)..setRange(0, length, buffer));
+      _queuedBytes += length;
+      return;
+    }
+    final int written;
+    try {
+      written = _socket.write(buffer, 0, length);
+    } on Object {
+      _destroy();
+      return;
+    }
+    if (written == length) return;
+    final rest = length - written;
+    _queue.add(Uint8List(rest)..setRange(0, rest, buffer, written));
+    _queueOffset = 0;
+    _queuedBytes = rest;
+    _socket.writeEventsEnabled = true;
+  }
+
   void _flushQueue() {
     while (_queue.isNotEmpty) {
       final data = _queue.first;
@@ -558,7 +592,9 @@ class _Connection {
 
   void _enter(int state) {
     _state = state;
-    _since = _server._now;
+    // A waiting connection has no timeout, so when it started waiting is
+    // never read: skipping the clock saves a call on every request.
+    _since = state == _waiting ? _unset : _server._now;
   }
 
   /// Called by the server about once a second.

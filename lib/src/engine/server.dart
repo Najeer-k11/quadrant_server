@@ -49,6 +49,9 @@ class EngineServer extends Stream<HttpRequest> implements HttpServer {
   /// Shared by every response: an isolate writes one at a time.
   final _HeadWriter _writer = _HeadWriter();
 
+  /// Response header lines seen before, encoded once.
+  final _HeaderCache _headerCache = _HeaderCache();
+
   EngineServer._(
     this._listener,
     this._closeListener,

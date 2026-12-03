@@ -1,3 +1,24 @@
+## 2.7.2
+
+Nothing needs changing to upgrade: there are no API changes.
+
+### Fixed
+
+- **A request whose path is not a valid URI no longer hangs** — On `ServerEngine.quadrant`, a request such as `GET //[` threw before it reached any handler. The client never got a response, and the request stayed counted as in flight, which held up a graceful `close()`. It now gets a `400`.
+
+### Changed
+
+- **Faster, most of all with middleware** — In the included benchmark, `ServerEngine.quadrant` serves up to 14% more requests per second than in 2.7.1, 8% more on average: 13.9% more through a stack of five middlewares, 12.4% with `helmet()`, 8% on a plain route. Where the time went:
+  - **Response headers are encoded once.** A header line sent again with the same value, such as `helmet()`'s or a route's content type, is reused instead of being checked and copied byte by byte. The cache is per isolate and bounded, and a header whose value changes on every response, such as `x-request-id`, stops being cached after 8 values.
+  - **Responses are written without a copy.** The head, and a small body, go to the socket straight from a reused buffer; only what the socket does not take at once is copied.
+  - **No `Completer` per response** unless something waits on `HttpResponse.done`.
+  - **Fewer clock reads**: one instead of three for a request without a body.
+- **Less work per request in the framework itself, on both engines** — The middleware chain hands on each middleware's own future instead of wrapping it in another. A request's `Request` is built once, after routing, instead of twice. A route without `:param` or `*` is found with a single lookup; the first registered match still wins. The query string is parsed in one pass, and only parts with `%`, `+` or non-ASCII characters are decoded; `req.query` holds the same as before.
+
+### Docs
+
+- **"Compared with other frameworks" in the README** — Results against Axum, Rocket, Fastify, Gin, FastAPI and Laravel, and against shelf and Dart Frog, which quadrant_server outpaces about 3 and 3.7 times. Full results and method in `benchmark/results/framework-comparison.md`.
+
 ## 2.7.1
 
 **2.7.0 was published by mistake with the code of 2.6.0, and is retracted.** It has none of the changes below; upgrade from 2.6.0 straight to 2.7.1.

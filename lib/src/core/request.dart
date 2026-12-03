@@ -73,56 +73,10 @@ class Request {
   }) : _scope = scope;
 
   /// Creates a [Request] from a dart:io [HttpRequest].
-  factory Request.fromHttpRequest(HttpRequest httpRequest) {
-    if (httpRequest is EngineRequest) return Request._fromEngine(httpRequest);
-    final uri = httpRequest.uri;
-    final headers = <String, String>{};
-    httpRequest.headers.forEach((name, values) {
-      headers[name] = values.join(', ');
-    });
-
-    return Request._scoped(
-      scope: RequestScope(),
-      method: httpRequest.method.toUpperCase(),
-      path: uri.path,
-      params: {},
-      // Bad UTF-8 becomes U+FFFD instead of throwing before any handler runs.
-      query: Uri.splitQueryString(uri.query,
-          encoding: const Utf8Codec(allowMalformed: true)),
-      headers: headers,
-      body: null,
-      context: const {},
-      raw: httpRequest,
-    );
-  }
-
-  /// Reads the engine's parsed form directly, skipping [HttpHeaders] and,
-  /// for plain targets, [Uri].
-  factory Request._fromEngine(EngineRequest httpRequest) {
-    final pairs = httpRequest.headerPairs;
-    final headers = <String, String>{};
-    for (var i = 0; i < pairs.length; i += 2) {
-      final name = pairs[i];
-      final previous = headers[name];
-      headers[name] =
-          previous == null ? pairs[i + 1] : '$previous, ${pairs[i + 1]}';
-    }
-    final query = httpRequest.query;
-    return Request._scoped(
-      scope: RequestScope(),
-      method: httpRequest.method.toUpperCase(),
-      path: httpRequest.path,
-      params: {},
-      query: query.isEmpty
-          ? {}
-          : Uri.splitQueryString(query,
-              encoding: const Utf8Codec(allowMalformed: true)),
-      headers: headers,
-      body: null,
-      context: const {},
-      raw: httpRequest,
-    );
-  }
+  factory Request.fromHttpRequest(HttpRequest httpRequest) => buildRequest(
+      httpRequest,
+      httpRequest.method.toUpperCase(),
+      requestPath(httpRequest), {});
 
   /// Returns a copy of this request with the given fields replaced.
   Request copyWith({
@@ -217,6 +171,105 @@ class RequestScope {
 
   /// Told about an SSE stream started on this request.
   void Function(Object stream)? sseTracker;
+}
+
+/// The path of [raw] as a [Request] has it. For the engine, this avoids
+/// building a [Uri] when the target is plain.
+///
+/// Throws a [FormatException] for a target that is not a valid URI.
+///
+/// This is an **internal** API — not part of the public surface.
+String requestPath(HttpRequest raw) =>
+    raw is EngineRequest ? raw.path : raw.uri.path;
+
+/// A [Request] for [raw], with the [method] (upper case) and [path] the
+/// framework has already worked out to route it, and the route's [params].
+/// The framework builds each request once, after routing.
+///
+/// This is an **internal** API — not part of the public surface.
+Request buildRequest(
+    HttpRequest raw, String method, String path, Map<String, String> params) {
+  final Map<String, String> headers;
+  final String query;
+  if (raw is EngineRequest) {
+    // The engine's parsed form, read directly: no HttpHeaders map.
+    final pairs = raw.headerPairs;
+    headers = <String, String>{};
+    for (var i = 0; i < pairs.length; i += 2) {
+      final name = pairs[i];
+      final previous = headers[name];
+      headers[name] =
+          previous == null ? pairs[i + 1] : '$previous, ${pairs[i + 1]}';
+    }
+    query = raw.query;
+  } else {
+    headers = <String, String>{};
+    raw.headers.forEach((name, values) {
+      headers[name] = values.join(', ');
+    });
+    query = raw.uri.query;
+  }
+  return Request._scoped(
+    scope: RequestScope(),
+    method: method,
+    path: path,
+    params: params,
+    query: splitQuery(query),
+    headers: headers,
+    body: null,
+    context: const {},
+    raw: raw,
+  );
+}
+
+/// Bad UTF-8 becomes U+FFFD instead of throwing before any handler runs.
+const _lenientUtf8 = Utf8Codec(allowMalformed: true);
+
+/// The same map as `Uri.splitQueryString(query)` with [_lenientUtf8], built
+/// in one pass: each key and value is cut out once, and only one with `%`,
+/// `+` or a non-ASCII character goes through [Uri.decodeQueryComponent].
+///
+/// This is an **internal** API — not part of the public surface.
+Map<String, String> splitQuery(String query) {
+  final map = <String, String>{};
+  final length = query.length;
+  var start = 0;
+  while (start <= length) {
+    var end = query.indexOf('&', start);
+    if (end < 0) end = length;
+    // One element: `key`, `key=value`, or empty. The first `=` splits it.
+    var equals = -1;
+    var keyPlain = true;
+    var valuePlain = true;
+    for (var i = start; i < end; i++) {
+      final c = query.codeUnitAt(i);
+      if (c == 0x3D && equals < 0) {
+        equals = i;
+      } else if (c == 0x25 || c == 0x2B || c > 0x7F) {
+        // `%`, `+`, or what the decoder treats specially.
+        if (equals < 0) {
+          keyPlain = false;
+        } else {
+          valuePlain = false;
+        }
+      }
+    }
+    if (equals < 0) {
+      if (end > start) {
+        map[_queryPart(query, start, end, keyPlain)] = '';
+      }
+    } else if (equals > start) {
+      map[_queryPart(query, start, equals, keyPlain)] =
+          _queryPart(query, equals + 1, end, valuePlain);
+    }
+    start = end + 1;
+  }
+  return map;
+}
+
+String _queryPart(String query, int start, int end, bool plain) {
+  final part = query.substring(start, end);
+  return plain ? part : Uri.decodeQueryComponent(part, encoding: _lenientUtf8);
 }
 
 /// The scope [request] shares with its copies.

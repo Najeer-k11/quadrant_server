@@ -1,0 +1,23 @@
+# `dart pub publish` reads this file instead of .gitignore, so it repeats
+# .gitignore, then leaves out what users of the package do not need.
+
+# Dart
+/.dart_tool/
+/build/
+
+# AI assistant files
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+AGENTS.md
+GEMINI.md
+.gemini/
+.cursor/
+.cursorrules
+.windsurfrules
+.aider*
+.github/copilot-instructions.md
+
+# Benchmark output: kept in git, and linked from the README, but not needed to
+# use the package. The benchmark programs themselves are still published.
+/benchmark/results/

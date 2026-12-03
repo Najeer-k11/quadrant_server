@@ -9,7 +9,13 @@ export 'src/core/quadrant_app.dart' hide debugEngineOverride;
 export 'src/routing/quadrant_router.dart';
 export 'src/core/middleware.dart';
 export 'src/core/request.dart'
-    hide RequestScope, scopeOf, addPendingContext;
+    hide
+        RequestScope,
+        scopeOf,
+        addPendingContext,
+        buildRequest,
+        requestPath,
+        splitQuery;
 export 'src/core/response.dart';
 export 'src/routing/route.dart';
 export 'src/core/stream_response.dart';

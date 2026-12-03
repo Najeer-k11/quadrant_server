@@ -26,7 +26,7 @@ final app = QuadrantServer(
 | **Middleware** | 15 built in: security headers, CORS, auth, rate limiting, body parsing, streaming uploads, compression, caching and more |
 | **Real-time** | WebSockets with rooms and heartbeats, Server-Sent Events |
 | **Validation** | Schemas with nested objects, typed values and field-level errors |
-| **Performance** | An optional HTTP/1.1 engine in pure Dart, about twice the throughput of `dart:io`'s server, with connection limits and timeouts |
+| **Performance** | An optional HTTP/1.1 engine in pure Dart, about twice the throughput of `dart:io`'s server and three times shelf's, with connection limits and timeouts. See [Compared with other frameworks](#compared-with-other-frameworks) |
 | **Multi-core** | One server per isolate on a single port, with rate limits and broadcasts shared between them, and restarts for isolates that die |
 | **Operations** | TLS, graceful shutdown, health check, generated Swagger UI docs, streaming responses |
 
@@ -578,16 +578,16 @@ final app = QuadrantServer(
 );
 ```
 
-It does the same work with far fewer allocations per request. Same benchmark and machine as above, one isolate, median of 3 runs:
+It does the same work with far fewer allocations per request. Same benchmark and machine as above, version 2.7.2, one isolate, median of 3 runs:
 
 | Workload | dart:io | `ServerEngine.quadrant` |
 |---|--:|--:|
-| Plain route | 69,210 req/s | 138,782 req/s (2.0x) |
-| JSON route | 68,157 req/s | 129,010 req/s (1.9x) |
-| `requestId`, `helmet`, `cors`, `logger`, `bodyParser` | 50,986 req/s | 93,074 req/s (1.8x) |
-| POST with a 1 KB JSON body | 58,262 req/s | 103,887 req/s (1.8x) |
+| Plain route | 70,329 req/s | 153,721 req/s (2.2x) |
+| JSON route | 70,641 req/s | 140,669 req/s (2.0x) |
+| `requestId`, `helmet`, `cors`, `logger`, `bodyParser` | 51,567 req/s | 108,982 req/s (2.1x) |
+| POST with a 1 KB JSON body | 60,351 req/s | 111,169 req/s (1.8x) |
 
-For comparison, version 2.6.0 served that middleware stack at 44,563 req/s: the framework itself got faster in 2.7.1 on both engines.
+For comparison, version 2.6.0 served that middleware stack at 44,563 req/s on dart:io, and 2.7.1 at 95,108 req/s on `ServerEngine.quadrant`.
 
 `req.raw` is still an `HttpRequest`, so every middleware, SSE, `StreamResponse`, WebSockets, `listenSecure()` and `QuadrantCluster` work as before. The differences:
 
@@ -616,6 +616,41 @@ QuadrantServer(
 ```
 
 `maxConnections` and `maxRequestsPerConnection` have no limit by default, as with dart:io. Only `idleTimeout` also applies to `ServerEngine.dartIo`.
+
+### Compared with other frameworks
+
+Two separate benchmarks, on different machines and versions: compare frameworks within a table, not across the two.
+
+**Across languages.** The [quadrant-benchmark](https://github.com/Najeer-k11/quadrant-benchmark/blob/main/benchmark/reports/REPORT.md) suite on a GitHub Actions runner (shared cloud VM), with quadrant_server 2.7.1 from pub.dev. Every server gets the same 2 CPUs and 2 workers. The score is the geometric mean of the median req/s over 6 scenarios (plain text, JSON, route params, query params, a JSON body, middleware) and 5 connection counts (10 to 500):
+
+| # | Framework | Language | Score (req/s) | P99 at 100 connections | Memory idle / peak |
+|--:|---|---|--:|--:|--:|
+| 1 | Axum 0.8 | Rust | 191,767 | 0.75 ms | 1.3 / 18 MB |
+| 2 | Rocket 0.5 | Rust | 131,620 | 1.16 ms | 3.0 / 19 MB |
+| 3 | Fastify 5.12 | Node.js | 119,132 | 1.63 ms | 113 / 266 MB |
+| 4 | Gin 1.12 | Go | 95,146 | 3.37 ms | 13 / 35 MB |
+| 5 | **quadrant_server, `ServerEngine.quadrant`** | Dart | **82,468** | **2.07 ms** | **5.7 / 74 MB** |
+| 6 | quadrant_server, dart:io engine | Dart | 50,427 | 3.00 ms | 5.9 / 72 MB |
+| 7 | FastAPI 0.165 | Python | 18,528 | 7.64 ms | 113 / 117 MB |
+| 8 | Laravel 13 (Octane + FrankenPHP) | PHP | 2,442 | 51.26 ms | 201 / 239 MB |
+
+quadrant has lower P99 latency than Gin, and beats it on the JSON body scenario. No request failed, for any framework.
+
+**Against Dart frameworks.** This repo's load generator on the i7-13620H laptop in performance mode, with quadrant_server 2.7.2. 64 keep-alive connections, the server pinned to one CPU (1 worker) or two (2 workers), the middle of three 6-second runs. Fastify is included as a reference point:
+
+| Framework | 1 worker, plain text | 1 worker, JSON | 2 workers, plain text | 2 workers, JSON |
+|---|--:|--:|--:|--:|
+| Fastify 5.12.8 (Node.js 26) | 167,305 | 164,808 | 259,623 | 254,338 |
+| **quadrant_server, `ServerEngine.quadrant`** | **136,704** | **129,938** | **213,656** | **202,996** |
+| quadrant_server, dart:io engine | 64,510 | 64,893 | 109,673 | 109,403 |
+| shelf 1.4.3 + shelf_router 1.1.5 | 45,142 | 44,778 | 76,104 | 75,256 |
+| Dart Frog 1.2.8 | 36,450 | 35,053 | 62,462 | 60,227 |
+
+With its own engine, quadrant_server serves about 3 times as many requests as shelf and 3.7 times as many as Dart Frog, which both run on dart:io's `HttpServer`.
+
+Fastify stays ahead (22–27% here) because of the runtime, not the framework. A Dart server that only sends a fixed reply over raw sockets, with no HTTP parsing at all, reached 155,950 req/s on the same CPU: less than Fastify's full HTTP stack. quadrant_server gets 88% of that. Each socket event in Dart passes from the VM's I/O thread to the isolate as a message, while Node handles socket events on the same thread as the JavaScript.
+
+Hello-world workloads like these measure framework and runtime overhead; real apps are usually dominated by their own work. The full results and method are in [`benchmark/results/framework-comparison.md`](benchmark/results/framework-comparison.md).
 
 ### Memory
 

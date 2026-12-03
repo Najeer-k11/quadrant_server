@@ -50,16 +50,22 @@ class EngineResponse implements HttpResponse {
 
   BytesBuilder? _buffer;
   Future<void>? _streaming;
-  final Completer<void> _done = Completer<void>();
+
+  /// Set once the response is finished or has failed, with [_doneError] if
+  /// it failed.
+  bool _doneSet = false;
+  Object? _doneError;
+  StackTrace? _doneStack;
+
+  /// Behind [done], made only when something asks for it: most responses
+  /// are sent in one go, and nothing waits on them.
+  Completer<void>? _doneCompleter;
 
   Duration? _deadline;
   Timer? _deadlineTimer;
 
   EngineResponse._(this._connection, this._request)
-      : _persistent = _request._head.keepAlive {
-    // So that an unobserved failure is not reported as unhandled.
-    _done.future.catchError((Object _) {});
-  }
+      : _persistent = _request._head.keepAlive;
 
   /// Whether nothing about this response has been touched yet, so that
   /// [sendDirect] can write it.
@@ -113,7 +119,32 @@ class EngineResponse implements HttpResponse {
   HttpConnectionInfo? get connectionInfo => _connection._info;
 
   @override
-  Future<void> get done => _done.future;
+  Future<void> get done {
+    var completer = _doneCompleter;
+    if (completer == null) {
+      if (_doneSet && _doneError == null) return Future<void>.value();
+      completer = _doneCompleter = Completer<void>();
+      // So that a failure nobody observes is not reported as unhandled.
+      completer.future.catchError((Object _) {});
+      final error = _doneError;
+      if (error != null) completer.completeError(error, _doneStack);
+    }
+    return completer.future;
+  }
+
+  void _completeDone() {
+    if (_doneSet) return;
+    _doneSet = true;
+    _doneCompleter?.complete();
+  }
+
+  void _failDone(Object error, [StackTrace? stack]) {
+    if (_doneSet) return;
+    _doneSet = true;
+    _doneError = error;
+    _doneStack = stack;
+    _doneCompleter?.completeError(error, stack);
+  }
 
   // ─── Fast path ───────────────────────────────────────────────
 
@@ -123,7 +154,11 @@ class EngineResponse implements HttpResponse {
   /// one wins, as with [HttpHeaders.set]. Values are checked as
   /// [HttpHeaders.set] would check them, while they are copied into the
   /// buffer, so each header is read once.
-  Future<void> sendDirect(int status, Map<String, String> responseHeaders,
+  ///
+  /// Returns null when the response has already all gone to the socket,
+  /// which is the usual case, so that there is nothing to wait for;
+  /// otherwise [done].
+  Future<void>? sendDirect(int status, Map<String, String> responseHeaders,
       List<String> setCookies, String body) {
     final server = _connection._server;
     final w = server._writer..reset();
@@ -140,10 +175,11 @@ class EngineResponse implements HttpResponse {
     var userServer = false;
     var persistent = _persistent;
 
+    final cache = server._headerCache;
     try {
       var i = 0;
       responseHeaders.forEach((name, value) {
-        final lower = _lowerTokenName(name);
+        final lower = cache.lowerName(name);
         if (!identical(lower, name)) hadCapital = true;
         names[i] = lower;
         values[i++] = value;
@@ -188,7 +224,7 @@ class EngineResponse implements HttpResponse {
           case 'server':
             userServer = true;
         }
-        w.header(name, value);
+        cache.write(w, name, value);
       }
       for (final cookie in setCookies) {
         w.header('set-cookie', cookie);
@@ -248,7 +284,7 @@ class EngineResponse implements HttpResponse {
     final serverHeader = server.serverHeader;
     if (serverHeader != null && !userServer) {
       try {
-        w.header('server', serverHeader);
+        cache.write(w, 'server', serverHeader);
       } on FormatException {
         // A bad serverHeader is left out rather than failing every response.
       }
@@ -261,9 +297,9 @@ class EngineResponse implements HttpResponse {
 
     final sendBody = bodyLength > 0 && !isHead;
     if (!sendBody) {
-      _connection._write(w.takeCopy());
+      w.writeTo(_connection);
     } else if (chunked) {
-      _connection._write(w.takeCopy());
+      w.writeTo(_connection);
       _connection._write(ascii.encode('${bodyLength.toRadixString(16)}\r\n'));
       _connection._write(bodyBytes ?? latin1.encode(body));
       _connection._write(_lastChunkAfterData);
@@ -274,12 +310,13 @@ class EngineResponse implements HttpResponse {
       } else {
         w.bytes(bodyBytes);
       }
-      _connection._write(w.takeCopy());
+      w.writeTo(_connection);
     } else {
-      _connection._write(w.takeCopy());
+      w.writeTo(_connection);
       _connection._write(bodyBytes ?? latin1.encode(body));
     }
-    return _finish();
+    _finish();
+    return _doneSet && _doneError == null ? null : done;
   }
 
   // ─── IOSink ──────────────────────────────────────────────────
@@ -412,7 +449,8 @@ class EngineResponse implements HttpResponse {
       _fail(error);
       return done;
     }
-    return _finish();
+    _finish();
+    return done;
   }
 
   @override
@@ -432,7 +470,7 @@ class EngineResponse implements HttpResponse {
     }
     _headersSent = true;
     _closed = true;
-    if (!_done.isCompleted) _done.complete();
+    _completeDone();
     return Future.value(_connection._detach());
   }
 
@@ -577,23 +615,22 @@ class EngineResponse implements HttpResponse {
     return _request._head.http11 ? null : _connectionKeepAlive;
   }
 
-  Future<void> _finish() {
+  /// Hands the connection on to its next request, and completes [done] once
+  /// everything has gone to the socket.
+  void _finish() {
     _deadlineTimer?.cancel();
     _connection._onResponseDone(this);
     if (_connection._queuedBytes == 0) {
-      if (!_done.isCompleted) _done.complete();
+      _completeDone();
     } else {
-      _connection._drained().then((_) {
-        if (!_done.isCompleted) _done.complete();
-      });
+      _connection._drained().then((_) => _completeDone());
     }
-    return _done.future;
   }
 
   void _fail(Object error, [StackTrace? stack]) {
     _closed = true;
     _deadlineTimer?.cancel();
-    if (!_done.isCompleted) _done.completeError(error, stack);
+    _failDone(error, stack);
     _connection._destroy();
   }
 
@@ -601,9 +638,7 @@ class EngineResponse implements HttpResponse {
   void _gone() {
     _closed = true;
     _deadlineTimer?.cancel();
-    if (!_done.isCompleted) {
-      _done.completeError(const SocketException('Connection closed'));
-    }
+    _failDone(const SocketException('Connection closed'));
   }
 }
 
@@ -641,6 +676,62 @@ String _lowerTokenName(String name) {
   return capital ? name.toLowerCase() : name;
 }
 
+/// Response header names and lines seen before, so that headers repeated on
+/// every response, such as helmet()'s or a route's content type, are not
+/// checked and copied byte by byte each time.
+///
+/// Bounded: at most [_maxNames] names, each with at most [_maxValues] values
+/// of up to [_maxValueLength] characters. A name that goes past [_maxValues],
+/// such as `x-request-id`, is a per-request value and is no longer cached.
+class _HeaderCache {
+  static const int _maxNames = 128;
+  static const int _maxValues = 8;
+  static const int _maxValueLength = 1024;
+
+  /// Name as given → its validated lower-case form.
+  final Map<String, String> _lowerNames = {};
+
+  /// Lower-case name → encoded `name: value\r\n` by value. Null for a name
+  /// that had too many values to be worth caching.
+  final Map<String, Map<String, Uint8List>?> _lines = {};
+
+  /// [name] in lower case, as [_lowerTokenName], which throws a
+  /// [FormatException] for an invalid name. Only valid names are cached.
+  String lowerName(String name) {
+    final cached = _lowerNames[name];
+    if (cached != null) return cached;
+    final lower = _lowerTokenName(name);
+    if (_lowerNames.length < _maxNames) _lowerNames[name] = lower;
+    return lower;
+  }
+
+  /// Writes `name: value\r\n` to [w], as [_HeadWriter.header] does. [name]
+  /// must already be a valid lower-case name.
+  void write(_HeadWriter w, String name, String value) {
+    final lines = _lines[name];
+    if (lines != null) {
+      final line = lines[value];
+      if (line != null) {
+        w.bytes(line);
+        return;
+      }
+    }
+    final start = w.length;
+    // Throws for an invalid value before anything is cached.
+    w.header(name, value);
+    if (value.length > _maxValueLength) return;
+    if (lines != null) {
+      if (lines.length < _maxValues) {
+        lines[value] = w.copyFrom(start);
+      } else {
+        _lines[name] = null;
+      }
+    } else if (_lines.length < _maxNames && !_lines.containsKey(name)) {
+      _lines[name] = {value: w.copyFrom(start)};
+    }
+  }
+}
+
 /// A default header, encoded once.
 class _EncodedHeader {
   final String name;
@@ -651,7 +742,8 @@ class _EncodedHeader {
 }
 
 /// Builds a response head, and a small body, in one buffer that is reused
-/// from response to response. [takeCopy] hands out what was written.
+/// from response to response. [writeTo] sends what was written; [takeCopy]
+/// hands out a copy of it.
 class _HeadWriter {
   Uint8List _buffer = Uint8List(2048);
   int _length = 0;
@@ -730,6 +822,18 @@ class _HeadWriter {
   }
 
   Uint8List takeCopy() => Uint8List(_length)..setRange(0, _length, _buffer);
+
+  /// Sends what was written to [connection] without copying it first. The
+  /// buffer may be reset once this returns.
+  void writeTo(_Connection connection) =>
+      connection._writeReused(_buffer, _length);
+
+  /// Bytes written since [reset].
+  int get length => _length;
+
+  /// A copy of what was written from [start] on.
+  Uint8List copyFrom(int start) =>
+      Uint8List(_length - start)..setRange(0, _length - start, _buffer, start);
 }
 final Uint8List _crlf = Uint8List.fromList(const [_cr, _lf]);
 final Uint8List _lastChunk = ascii.encode('0\r\n\r\n');

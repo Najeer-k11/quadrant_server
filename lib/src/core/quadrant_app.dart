@@ -308,14 +308,25 @@ class QuadrantServer {
     _requestCount++;
     _inFlightCount++;
 
-    Request request = Request.fromHttpRequest(httpRequest);
-    scopeOf(request).sseTracker = _sseTracker;
+    // Routing needs only the method and path. The Request is built once,
+    // after routing, with the route's params.
+    final method = httpRequest.method.toUpperCase();
+    String? path;
+    Request? request;
 
     try {
+      try {
+        path = requestPath(httpRequest);
+      } on FormatException {
+        // A target that is not a valid URI, such as `//[`: no route can
+        // match it, and there is no Request to give onError.
+        await _writeResponse(
+            httpRequest.response, Response.badRequest('Malformed URL path'));
+        return;
+      }
+
       // Built-in health check — intercept before router.
-      if (healthCheck &&
-          request.method == 'GET' &&
-          request.path == healthCheckPath) {
+      if (healthCheck && method == 'GET' && path == healthCheckPath) {
         final uptime =
             DateTime.now().difference(_startTime).inSeconds;
         final memMb =
@@ -341,23 +352,26 @@ class QuadrantServer {
           WebSocketTransformer.isUpgradeRequest(httpRequest);
 
       final result = _router.match(
-        request.method,
-        request.path,
+        method,
+        path,
         isUpgradeRequest: isUpgrade,
       );
 
       switch (result) {
         case NotFound():
+          request = _newRequest(httpRequest, method, path, {});
           await _respondUnmatched(
               Response.notFound('Route not found'), request, httpRequest);
           return;
 
         case MalformedPath():
+          request = _newRequest(httpRequest, method, path, {});
           await _respondUnmatched(
               Response.badRequest('Malformed URL path'), request, httpRequest);
           return;
 
         case MethodNotAllowed(:final allowedMethods, :final routes):
+          request = _newRequest(httpRequest, method, path, {});
           await _respondUnmatched(
             Response(
               statusCode: 405,
@@ -366,24 +380,26 @@ class QuadrantServer {
             ),
             request,
             httpRequest,
-            routeMiddlewares: request.method == 'OPTIONS'
+            routeMiddlewares: method == 'OPTIONS'
                 ? _preflightMiddlewares(routes)
                 : const [],
           );
           return;
 
         case Matched(:final route, :final params):
-          request = request.copyWith(params: params);
+          final matched =
+              request = _newRequest(httpRequest, method, path, params);
           final response = await _executeChain(
               _chainFor(route, route.middlewares),
               0,
-              request,
+              matched,
               route.handler,
               httpRequest);
           await _writeResponse(httpRequest.response, response);
 
         case MatchedWebSocket(:final route, :final params):
-          var wsRequest = request.copyWith(params: params);
+          var wsRequest =
+              request = _newRequest(httpRequest, method, path, params);
           final middlewareChain = _chainFor(route, route.middlewares);
           final rejected = await _runMiddlewareChainForUpgrade(
               wsRequest, middlewareChain, 0, httpRequest, (updated) {
@@ -405,8 +421,21 @@ class QuadrantServer {
           }
       }
     } catch (error) {
-      await _writeResponse(httpRequest.response,
-          _errorResponse(error, request, 'Internal server error'));
+      // Failed before the Request was built, e.g. in the health check: built
+      // now for onError, unless building it is what failed.
+      var current = request;
+      if (current == null && path != null) {
+        try {
+          current = _newRequest(httpRequest, method, path, {});
+        } catch (_) {
+          // Left null: answered without onError below.
+        }
+      }
+      await _writeResponse(
+          httpRequest.response,
+          current == null
+              ? Response.internalServerError('Internal server error')
+              : _errorResponse(error, current, 'Internal server error'));
     } finally {
       RequestHolder.instance.consumeParsedBody(httpRequest);
       _inFlightCount--;
@@ -415,6 +444,14 @@ class QuadrantServer {
         _activeCompleter = null;
       }
     }
+  }
+
+  /// The [Request] handlers and middlewares see, built once per request.
+  Request _newRequest(HttpRequest raw, String method, String path,
+      Map<String, String> params) {
+    final request = buildRequest(raw, method, path, params);
+    scopeOf(request).sseTracker = _sseTracker;
+    return request;
   }
 
   /// Sends [response] through the global middlewares, so that requests matching
@@ -488,25 +525,34 @@ class QuadrantServer {
 
   // ─── Middleware chain ─────────────────────────────────────────
 
+  /// Not `async`: each step hands back the middleware's or handler's own
+  /// future instead of wrapping it in another, which saves an allocation and
+  /// a microtask per step. A synchronous throw still becomes a failed future.
   Future<Response> _executeChain(
     List<Middleware> middlewareList,
     int index,
     Request request,
     Handler handler,
     HttpRequest rawRequest,
-  ) async {
-    // Pull in any pending body / context overrides from the previous step.
-    request = _applyOverrides(request, rawRequest);
+  ) {
+    try {
+      // Pull in any pending body / context overrides from the previous step.
+      final current = _applyOverrides(request, rawRequest);
 
-    if (index >= middlewareList.length) {
-      return handler(request);
+      if (index >= middlewareList.length) {
+        return handler(current);
+      }
+
+      final middleware = middlewareList[index];
+
+      // The next step picks up what this middleware handed on, on entry.
+      return middleware(
+          current,
+          () => _executeChain(
+              middlewareList, index + 1, current, handler, rawRequest));
+    } catch (error, stack) {
+      return Future.error(error, stack);
     }
-
-    final middleware = middlewareList[index];
-
-    // The next step picks up what this middleware handed on, on entry.
-    return middleware(request,
-        () => _executeChain(middlewareList, index + 1, request, handler, rawRequest));
   }
 
   /// Applies what the previous middleware handed on through the request's
@@ -657,8 +703,10 @@ class QuadrantServer {
         response is! StreamResponse &&
         httpResponse.canSendDirect) {
       try {
-        await httpResponse.sendDirect(response.statusCode, response.headers,
-            response.cookies, response.body);
+        // Null when it all went out at once: nothing to wait for.
+        final pending = httpResponse.sendDirect(response.statusCode,
+            response.headers, response.cookies, response.body);
+        if (pending != null) await pending;
       } catch (_) {
         // As below: the client went away, or a header was invalid, in which
         // case the connection has been dropped.
