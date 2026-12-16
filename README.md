@@ -793,3 +793,6 @@ Update the version in both `pubspec.yaml` and `lib/src/core/version.dart`; a tes
 ## License
 
 MIT
+
+Made by [softpixel](https://softpixel.in), an app and web studio in Hyderabad.
+Read how quadrant_server was built in the [case study](https://softpixel.in/work/quadrant-server/).
