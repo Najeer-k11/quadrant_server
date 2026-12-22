@@ -170,7 +170,8 @@ class _Connection {
             if (end - offset > _server.options.maxHeaderBytes) {
               throw const _HttpError(431, 'Request header too large');
             }
-            final head = _parseHead(b, offset, end, _server.options.maxHeaderCount);
+            final head =
+                _parseHead(b, offset, end, _server.options.maxHeaderCount);
             offset = end;
             _startRequest(head);
 

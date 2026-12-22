@@ -17,7 +17,8 @@ void main() {
     for (var table = 0; table < 300; table++) {
       final routes = <Route>[
         for (var r = 0; r < 1 + random.nextInt(12); r++)
-          _route(methods[random.nextInt(methods.length)], _randomPattern(random, words)),
+          _route(methods[random.nextInt(methods.length)],
+              _randomPattern(random, words)),
       ];
       final router = Router(routes);
 
@@ -31,7 +32,8 @@ void main() {
         final method = methods[random.nextInt(methods.length)];
         final expected = _linearMatch(routes, method, path);
         final actual = router.match(method, path);
-        final reason = '$method $path in ${routes.map((r) => '${r.method} ${r.path}')}';
+        final reason =
+            '$method $path in ${routes.map((r) => '${r.method} ${r.path}')}';
         if (expected == null) {
           expect(actual, isNot(isA<Matched>()), reason: reason);
         } else {
@@ -104,8 +106,8 @@ void main() {
 
     test('upgrade requests only match WebSocket routes', () {
       final router = Router([_route('GET', '/ws')]);
-      expect(router.match('GET', '/ws', isUpgradeRequest: true),
-          isA<NotFound>());
+      expect(
+          router.match('GET', '/ws', isUpgradeRequest: true), isA<NotFound>());
     });
   });
 }
@@ -141,7 +143,9 @@ Route? _linearMatch(List<Route> routes, String method, String path) {
       }
       var ok = true;
       for (var i = 0; i < fixed; i++) {
-        if (!pattern[i].startsWith(':') && pattern[i] != segments[i]) ok = false;
+        if (!pattern[i].startsWith(':') && pattern[i] != segments[i]) {
+          ok = false;
+        }
       }
       if (ok) return route;
     }

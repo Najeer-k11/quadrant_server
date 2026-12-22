@@ -89,9 +89,8 @@ class WebSocketGroup {
         ..onGroupClose = _deliverClose;
       (_namedGroups[groupName] ??= {}).add(this);
     }
-    unawaited(ctx.socket.done
-        .whenComplete(() => remove(ctx))
-        .catchError((_) {}));
+    unawaited(
+        ctx.socket.done.whenComplete(() => remove(ctx)).catchError((_) {}));
   }
 
   /// Removes [ctx] from the group.

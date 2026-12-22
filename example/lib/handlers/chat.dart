@@ -93,7 +93,8 @@ Future<void> chatOnMessage(WebSocketContext ctx, dynamic data) async {
   );
 }
 
-Future<void> chatOnClose(WebSocketContext ctx, int? code, String? reason) async {
+Future<void> chatOnClose(
+    WebSocketContext ctx, int? code, String? reason) async {
   final roomId = _roomId(ctx);
   final name = _names.remove(ctx);
   final room = _room(roomId)..remove(ctx);

@@ -14,8 +14,8 @@ void main() {
   final binary = '${Directory.systemTemp.path}/quadrant_example_${pid}_server';
 
   setUpAll(() async {
-    final result = await Process.run(
-        Platform.resolvedExecutable, ['compile', 'exe', 'lib/main.dart', '-o', binary]);
+    final result = await Process.run(Platform.resolvedExecutable,
+        ['compile', 'exe', 'lib/main.dart', '-o', binary]);
     expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
   });
   tearDownAll(() => File(binary).delete());
@@ -52,7 +52,8 @@ void main() {
     return process;
   }
 
-  test('production refuses to start without tokens, with exit code 78', () async {
+  test('production refuses to start without tokens, with exit code 78',
+      () async {
     final result = await Process.run(binary, const [],
         environment: env(await freePort(), {'APP_ENV': 'production'}),
         includeParentEnvironment: false);

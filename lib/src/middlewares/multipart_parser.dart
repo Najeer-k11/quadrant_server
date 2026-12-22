@@ -666,4 +666,3 @@ int _indexOf(Uint8List haystack, Uint8List needle, int start) {
   }
   return -1;
 }
-

@@ -130,7 +130,8 @@ void main() {
           },
         ),
       ]);
-      final request = client.getUrl(base.resolve('/slow')).then((r) => r.close());
+      final request =
+          client.getUrl(base.resolve('/slow')).then((r) => r.close());
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
       final first = app.close();
@@ -215,7 +216,8 @@ void main() {
       final (_, base) = await start(routes: [
         Route.get(path: '/s/*', handler: staticFiles(dir.path)),
       ]);
-      final res = await (await client.headUrl(base.resolve('/s/a.txt'))).close();
+      final res =
+          await (await client.headUrl(base.resolve('/s/a.txt'))).close();
 
       expect(res.statusCode, 200);
       expect(res.headers.contentLength, 5);
@@ -273,8 +275,8 @@ void main() {
         onMessage: (ctx, data) async {},
         heartbeat: const Duration(seconds: 30),
       );
-    expect(router.webSocketRoutes.single.heartbeat,
-        const Duration(seconds: 30));
+    expect(
+        router.webSocketRoutes.single.heartbeat, const Duration(seconds: 30));
   });
 
   test('the version in the banner matches pubspec.yaml', () {

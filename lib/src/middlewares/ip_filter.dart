@@ -98,7 +98,7 @@ Middleware ipFilter({
 class _CidrRule {
   final InternetAddress network;
   final int prefixLength; // -1 means exact match (no CIDR)
-  final int _maskBits;    // pre-computed mask for IPv4
+  final int _maskBits; // pre-computed mask for IPv4
 
   _CidrRule._(this.network, this.prefixLength, this._maskBits);
 

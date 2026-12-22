@@ -89,7 +89,8 @@ void main() {
       expect((await send(port, 'OPTIONS', '/users')).statusCode, 200);
     });
 
-    test('without cors(), OPTIONS is still a 405 listing the methods', () async {
+    test('without cors(), OPTIONS is still a 405 listing the methods',
+        () async {
       final port = await start(QuadrantServer(routes: [
         Route.post(path: '/users', handler: _ok),
       ]));

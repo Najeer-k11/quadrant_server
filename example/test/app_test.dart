@@ -53,8 +53,8 @@ void main() {
     });
 
     test('refuses numbers that make no sense', () {
-      expect(() => Config.fromEnvironment(const {'PORT': 'abc'}),
-          refused('PORT'));
+      expect(
+          () => Config.fromEnvironment(const {'PORT': 'abc'}), refused('PORT'));
       expect(() => Config.fromEnvironment(const {'ISOLATES': '0'}),
           refused('ISOLATES'));
     });
@@ -136,14 +136,16 @@ void main() {
       test('writing needs a token, and deleting needs an admin', () async {
         const body = {'name': 'Linus'};
         expect(await statusOf('POST', '/api/v1/users', json: body), 401);
-        expect(await statusOf('POST', '/api/v1/users', token: 'wrong', json: body),
+        expect(
+            await statusOf('POST', '/api/v1/users', token: 'wrong', json: body),
             401);
         expect(await statusOf('DELETE', '/api/v1/users/2', token: _user), 403);
         expect(await statusOf('DELETE', '/api/v1/users/2', token: _admin), 204);
         expect(await statusOf('GET', '/api/v1/users/2'), 404);
       });
 
-      test('a token is not accepted for being a prefix of a real one', () async {
+      test('a token is not accepted for being a prefix of a real one',
+          () async {
         expect(
             await statusOf('DELETE', '/api/v1/users/1',
                 token: _admin.substring(0, 10)),
@@ -155,7 +157,9 @@ void main() {
           <String, Object>{},
           {'name': ''},
           {'name': 42},
-          {'name': {'nested': true}},
+          {
+            'name': {'nested': true}
+          },
           {'name': '   '},
           {'name': 'ok', 'role': 7},
           {'name': 'ok', 'role': 'root'},
@@ -232,8 +236,8 @@ void main() {
         expect(Directory(config.tempDir).listSync(), isEmpty);
         expect(Directory(config.uploadsDir).listSync(), hasLength(1));
 
-        final req = await client.get(
-            '127.0.0.1', server.port, saved['url'] as String);
+        final req =
+            await client.get('127.0.0.1', server.port, saved['url'] as String);
         req.headers.set('authorization', 'Bearer $_user');
         final res = await req.close();
         expect(res.statusCode, 200);
@@ -244,8 +248,8 @@ void main() {
 
       test('a download cannot leave the uploads directory', () async {
         File('${data.path}/secret.txt').writeAsStringSync('secret');
-        final (status, body) = await send(
-            'GET', '/api/v1/files/..%2Fsecret.txt', token: _user);
+        final (status, body) =
+            await send('GET', '/api/v1/files/..%2Fsecret.txt', token: _user);
         expect(status, isNot(200));
         expect(body, isNot(contains('secret')));
       });
@@ -337,11 +341,11 @@ void main() {
     group('chat', () {
       Future<(WebSocket, StreamIterator<Map<String, dynamic>>)> join(
           String room) async {
-        final socket =
-            await WebSocket.connect('ws://127.0.0.1:${server.port}/ws/chat/$room');
+        final socket = await WebSocket.connect(
+            'ws://127.0.0.1:${server.port}/ws/chat/$room');
         addTearDown(socket.close);
-        final events = StreamIterator(socket.map(
-            (data) => jsonDecode(data as String) as Map<String, dynamic>));
+        final events = StreamIterator(socket
+            .map((data) => jsonDecode(data as String) as Map<String, dynamic>));
         return (socket, events);
       }
 

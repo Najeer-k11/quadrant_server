@@ -266,8 +266,7 @@ void main() {
 
     test('maxRestarts of 0 turns restarting off', () async {
       final exits = <bool>[];
-      final cluster =
-          await startMortal(_mortalServer, exits, maxRestarts: 0);
+      final cluster = await startMortal(_mortalServer, exits, maxRestarts: 0);
       await killOne(cluster);
       await until(() => exits.isNotEmpty);
       await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -556,8 +555,19 @@ void main() {
     final cert = File('${dir.path}/cert.pem');
     final key = File('${dir.path}/key.pem');
     final openssl = await Process.run('openssl', [
-      'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
-      '-subj', '/CN=localhost', '-keyout', key.path, '-out', cert.path,
+      'req',
+      '-x509',
+      '-newkey',
+      'rsa:2048',
+      '-nodes',
+      '-days',
+      '1',
+      '-subj',
+      '/CN=localhost',
+      '-keyout',
+      key.path,
+      '-out',
+      cert.path,
     ]);
     expect(openssl.exitCode, 0, reason: '${openssl.stderr}');
 
@@ -573,14 +583,15 @@ void main() {
 
     final secure = HttpClient()..badCertificateCallback = (_, __, ___) => true;
     addTearDown(() => secure.close(force: true));
-    final response = await (await secure.getUrl(
-            Uri.parse('https://127.0.0.1:${cluster.port}/')))
+    final response = await (await secure
+            .getUrl(Uri.parse('https://127.0.0.1:${cluster.port}/')))
         .close();
     await response.drain<void>();
     expect(response.statusCode, 200);
-  }, skip: Process.runSync('which', ['openssl']).exitCode == 0
-      ? false
-      : 'openssl is not installed');
+  },
+      skip: Process.runSync('which', ['openssl']).exitCode == 0
+          ? false
+          : 'openssl is not installed');
 
   test('outside a cluster, isolateIndex is null and unnamed groups work', () {
     expect(QuadrantCluster.isolateIndex, isNull);
@@ -622,7 +633,8 @@ class _Client {
       })),
     );
     await messages.moveNext();
-    final hello = jsonDecode(messages.current as String) as Map<String, dynamic>;
+    final hello =
+        jsonDecode(messages.current as String) as Map<String, dynamic>;
     final client = _Client(socket, hello['isolate'] as int, messages, closed);
     // Reads ahead so `closed` completes even if no one asks for a message.
     client._pump();

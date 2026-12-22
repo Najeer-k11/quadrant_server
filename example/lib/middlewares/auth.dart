@@ -30,7 +30,8 @@ String? _roleOf(Map<String, String> tokens, String candidate) {
 bool _sameString(String a, String b) {
   var difference = a.length ^ b.length;
   for (var i = 0; i < a.length; i++) {
-    difference |= a.codeUnitAt(i) ^ b.codeUnitAt(i % (b.isEmpty ? 1 : b.length));
+    difference |=
+        a.codeUnitAt(i) ^ b.codeUnitAt(i % (b.isEmpty ? 1 : b.length));
   }
   return difference == 0 && b.isNotEmpty;
 }

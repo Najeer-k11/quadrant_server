@@ -45,7 +45,8 @@ QuadrantServer buildServer(Config config) {
     ..post('/echo', echo)
     // Users: full CRUD
     ..get('/users', getUsers)
-    ..post('/users', createUser, middlewares: [auth, validate(createUserSchema)])
+    ..post('/users', createUser,
+        middlewares: [auth, validate(createUserSchema)])
     ..get('/users/:id', getUser)
     ..put('/users/:id', updateUser,
         middlewares: [auth, validate(replaceUserSchema)])

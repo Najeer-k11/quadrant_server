@@ -1,3 +1,8 @@
+## 2.7.4
+
+* The code follows the standard Dart formatter. No code changes.
+* The README now says that the speed against shelf and Dart Frog is with the optional Quadrant engine.
+
 ## 2.7.3
 
 * The source repository moved to [github.com/softpixel-in/quadrant_server](https://github.com/softpixel-in/quadrant_server). No code changes.

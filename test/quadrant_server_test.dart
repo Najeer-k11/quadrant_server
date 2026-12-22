@@ -12,7 +12,8 @@ import 'package:test/test.dart';
 // ─── Helpers ─────────────────────────────────────────────────
 
 Future<Response> _ok(Request req) async => Response.ok({'ok': true});
-Future<Response> _echo(Request req) async => Response.ok({'id': req.params['id']});
+Future<Response> _echo(Request req) async =>
+    Response.ok({'id': req.params['id']});
 // Future<Response> _bodyEcho(Request req) async => Response.ok(req.bodyAsMap ?? {});
 // Future<Response> _listEcho(Request req) async => Response.ok(req.bodyAsList ?? []);
 
@@ -57,7 +58,8 @@ void main() {
       expect(r.statusCode, 301);
     });
 
-    test('redirect() throws ArgumentError for invalid status codes (Fix 6)', () {
+    test('redirect() throws ArgumentError for invalid status codes (Fix 6)',
+        () {
       expect(() => Response.redirect('/bad', statusCode: 303),
           throwsA(isA<ArgumentError>()));
       expect(() => Response.redirect('/bad', statusCode: 200),
@@ -292,7 +294,8 @@ void main() {
       );
       final ws = router.match('GET', '/ws/1', isUpgradeRequest: true);
       expect((ws as MatchedWebSocket).params, {'room': '1'});
-      expect(router.match('GET', '/x', isUpgradeRequest: true), isA<NotFound>());
+      expect(
+          router.match('GET', '/x', isUpgradeRequest: true), isA<NotFound>());
     });
   });
 
@@ -426,36 +429,42 @@ void main() {
     test('preflight returns 204 with CORS headers', () async {
       final mw = cors();
       final req = _FakeRequest(method: 'OPTIONS');
-      final result = await mw(req, () async => Response.ok(<String, dynamic>{}));
+      final result =
+          await mw(req, () async => Response.ok(<String, dynamic>{}));
       expect(result.statusCode, 204);
       expect(result.headers['access-control-allow-methods'], isNotEmpty);
     });
 
-    test('preflight includes access-control-max-age by default (Fix 9)', () async {
+    test('preflight includes access-control-max-age by default (Fix 9)',
+        () async {
       final mw = cors();
       final req = _FakeRequest(method: 'OPTIONS');
-      final result = await mw(req, () async => Response.ok(<String, dynamic>{}));
+      final result =
+          await mw(req, () async => Response.ok(<String, dynamic>{}));
       expect(result.headers['access-control-max-age'], '86400');
     });
 
     test('preflight respects custom maxAge', () async {
       final mw = cors(maxAge: 3600);
       final req = _FakeRequest(method: 'OPTIONS');
-      final result = await mw(req, () async => Response.ok(<String, dynamic>{}));
+      final result =
+          await mw(req, () async => Response.ok(<String, dynamic>{}));
       expect(result.headers['access-control-max-age'], '3600');
     });
 
     test('maxAge=0 omits the header', () async {
       final mw = cors(maxAge: 0);
       final req = _FakeRequest(method: 'OPTIONS');
-      final result = await mw(req, () async => Response.ok(<String, dynamic>{}));
+      final result =
+          await mw(req, () async => Response.ok(<String, dynamic>{}));
       expect(result.headers.containsKey('access-control-max-age'), false);
     });
 
     test('specific origin adds Vary: Origin header', () async {
       final mw = cors(origin: 'https://example.com');
       final req = _FakeRequest();
-      final result = await mw(req, () async => Response.ok(<String, dynamic>{}));
+      final result =
+          await mw(req, () async => Response.ok(<String, dynamic>{}));
       expect(result.headers['vary'], 'Origin');
     });
 
@@ -493,7 +502,8 @@ void main() {
 
       await mw(req, () async => Response.ok(<String, dynamic>{}));
       await mw(req, () async => Response.ok(<String, dynamic>{}));
-      final result = await mw(req, () async => Response.ok(<String, dynamic>{}));
+      final result =
+          await mw(req, () async => Response.ok(<String, dynamic>{}));
 
       expect(result.statusCode, 429);
       expect(result.body, contains('Too Many Requests'));
@@ -503,7 +513,8 @@ void main() {
       final mw = rl(max: 1, window: Duration(seconds: 30));
       final req = _FakeRequest();
       await mw(req, () async => Response.ok(<String, dynamic>{}));
-      final result = await mw(req, () async => Response.ok(<String, dynamic>{}));
+      final result =
+          await mw(req, () async => Response.ok(<String, dynamic>{}));
 
       expect(result.statusCode, 429);
       expect(result.headers.containsKey('retry-after'), true);
@@ -512,7 +523,8 @@ void main() {
     test('allowed responses include X-RateLimit-* headers', () async {
       final mw = rl(max: 10);
       final req = _FakeRequest();
-      final result = await mw(req, () async => Response.ok(<String, dynamic>{}));
+      final result =
+          await mw(req, () async => Response.ok(<String, dynamic>{}));
 
       expect(result.headers.containsKey('x-ratelimit-limit'), true);
       expect(result.headers.containsKey('x-ratelimit-remaining'), true);
@@ -521,7 +533,8 @@ void main() {
     });
 
     group('trustedProxyHops', () {
-      Future<int> statusOf(Middleware mw, String? forwarded, String socketIp) async {
+      Future<int> statusOf(
+          Middleware mw, String? forwarded, String socketIp) async {
         final res = await mw(
           _FakeRequest(
             headers: {if (forwarded != null) 'x-forwarded-for': forwarded},
@@ -554,8 +567,10 @@ void main() {
 
       test('counts hops from the right', () async {
         final mw = limiter(2);
-        expect(await statusOf(mw, 'forged-1, 1.1.1.1, 9.9.9.9', '10.0.0.1'), 200);
-        expect(await statusOf(mw, 'forged-2, 1.1.1.1, 8.8.8.8', '10.0.0.1'), 429);
+        expect(
+            await statusOf(mw, 'forged-1, 1.1.1.1, 9.9.9.9', '10.0.0.1'), 200);
+        expect(
+            await statusOf(mw, 'forged-2, 1.1.1.1, 8.8.8.8', '10.0.0.1'), 429);
       });
 
       test('falls back to the socket IP with too few entries', () async {
@@ -668,7 +683,8 @@ void main() {
         }
       });
 
-      test('a flood frees room in batches and stays within the limit', () async {
+      test('a flood frees room in batches and stays within the limit',
+          () async {
         final mw = limiter(100);
         for (var i = 0; i < 1000; i++) {
           expect(await statusOf(mw, 'client-$i'), 200);
@@ -721,28 +737,32 @@ void main() {
     test('rejects missing Authorization header with 401', () async {
       final mw = bearerAuth(validate: (t) async => 'user');
       final req = _FakeRequest();
-      final result = await mw(req, () async => Response.ok(<String, dynamic>{}));
+      final result =
+          await mw(req, () async => Response.ok(<String, dynamic>{}));
       expect(result.statusCode, 401);
     });
 
     test('rejects malformed Authorization header (no Bearer prefix)', () async {
       final mw = bearerAuth(validate: (t) async => 'user');
       final req = _FakeRequest(headers: {'authorization': 'Basic abc123'});
-      final result = await mw(req, () async => Response.ok(<String, dynamic>{}));
+      final result =
+          await mw(req, () async => Response.ok(<String, dynamic>{}));
       expect(result.statusCode, 401);
     });
 
     test('rejects when validate() returns null', () async {
       final mw = bearerAuth(validate: (t) async => null);
       final req = _FakeRequest(headers: {'authorization': 'Bearer bad-token'});
-      final result = await mw(req, () async => Response.ok(<String, dynamic>{}));
+      final result =
+          await mw(req, () async => Response.ok(<String, dynamic>{}));
       expect(result.statusCode, 401);
     });
 
     test('401 response includes WWW-Authenticate header', () async {
       final mw = bearerAuth(validate: (t) async => null);
       final req = _FakeRequest();
-      final result = await mw(req, () async => Response.ok(<String, dynamic>{}));
+      final result =
+          await mw(req, () async => Response.ok(<String, dynamic>{}));
       expect(result.headers.containsKey('www-authenticate'), true);
       expect(result.headers['www-authenticate'], contains('Bearer'));
     });
@@ -750,7 +770,8 @@ void main() {
     test('custom realm appears in WWW-Authenticate', () async {
       final mw = bearerAuth(validate: (t) async => null, realm: 'myapp');
       final req = _FakeRequest();
-      final result = await mw(req, () async => Response.ok(<String, dynamic>{}));
+      final result =
+          await mw(req, () async => Response.ok(<String, dynamic>{}));
       expect(result.headers['www-authenticate'], contains('myapp'));
     });
   });
@@ -772,7 +793,8 @@ void main() {
       expect(isPathWithinRoot(rootPath, resolved), false);
     });
 
-    test('rejects a sibling directory whose name starts with the root name', () {
+    test('rejects a sibling directory whose name starts with the root name',
+        () {
       final resolved = Uri.directory(rootPath)
           .resolve('../public-secret/x.txt')
           .normalizePath()
@@ -794,8 +816,8 @@ void main() {
 
   group('Response cookies', () {
     test('withCookie adds formatted Set-Cookie string', () {
-      final r = Response.ok({'status': 'ok'})
-          .withCookie('session_id', 'xyz123', httpOnly: true, secure: true, sameSite: 'Strict');
+      final r = Response.ok({'status': 'ok'}).withCookie('session_id', 'xyz123',
+          httpOnly: true, secure: true, sameSite: 'Strict');
       expect(r.cookies.length, 1);
       expect(r.cookies.first, contains('session_id=xyz123'));
       expect(r.cookies.first, contains('HttpOnly'));
@@ -822,7 +844,6 @@ void main() {
     });
   });
 
-
   // ─── Request ID middleware ───────────────────────────────────
 
   group('Request ID middleware', () {
@@ -833,7 +854,10 @@ void main() {
 
       expect(res.headers.containsKey('x-request-id'), isTrue);
       final id = res.headers['x-request-id']!;
-      expect(id, matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
+      expect(
+          id,
+          matches(RegExp(
+              r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
     });
 
     test('generates distinct, valid UUID v4 values', () async {
@@ -972,36 +996,46 @@ void main() {
     test('allow list allows matching exact IP and blocks others', () async {
       final mw = ipFilter(allow: ['127.0.0.1']);
 
-      final allowedReq = _FakeRequest(rawRequest: _FakeHttpRequestWithIp(InternetAddress('127.0.0.1')));
-      final resAllowed = await mw(allowedReq, () async => Response.ok({'ok': true}));
+      final allowedReq = _FakeRequest(
+          rawRequest: _FakeHttpRequestWithIp(InternetAddress('127.0.0.1')));
+      final resAllowed =
+          await mw(allowedReq, () async => Response.ok({'ok': true}));
       expect(resAllowed.statusCode, 200);
 
-      final blockedReq = _FakeRequest(rawRequest: _FakeHttpRequestWithIp(InternetAddress('192.168.1.100')));
-      final resBlocked = await mw(blockedReq, () async => Response.ok({'ok': true}));
+      final blockedReq = _FakeRequest(
+          rawRequest: _FakeHttpRequestWithIp(InternetAddress('192.168.1.100')));
+      final resBlocked =
+          await mw(blockedReq, () async => Response.ok({'ok': true}));
       expect(resBlocked.statusCode, 403);
     });
 
     test('allow list supports CIDR notation', () async {
       final mw = ipFilter(allow: ['10.0.0.0/8']);
 
-      final matchReq = _FakeRequest(rawRequest: _FakeHttpRequestWithIp(InternetAddress('10.254.1.2')));
+      final matchReq = _FakeRequest(
+          rawRequest: _FakeHttpRequestWithIp(InternetAddress('10.254.1.2')));
       final res = await mw(matchReq, () async => Response.ok({'ok': true}));
       expect(res.statusCode, 200);
 
-      final nonMatchReq = _FakeRequest(rawRequest: _FakeHttpRequestWithIp(InternetAddress('172.16.0.1')));
-      final resBlocked = await mw(nonMatchReq, () async => Response.ok({'ok': true}));
+      final nonMatchReq = _FakeRequest(
+          rawRequest: _FakeHttpRequestWithIp(InternetAddress('172.16.0.1')));
+      final resBlocked =
+          await mw(nonMatchReq, () async => Response.ok({'ok': true}));
       expect(resBlocked.statusCode, 403);
     });
 
     test('deny list blocks matching IP', () async {
       final mw = ipFilter(deny: ['192.168.1.50']);
 
-      final blockedReq = _FakeRequest(rawRequest: _FakeHttpRequestWithIp(InternetAddress('192.168.1.50')));
+      final blockedReq = _FakeRequest(
+          rawRequest: _FakeHttpRequestWithIp(InternetAddress('192.168.1.50')));
       final res = await mw(blockedReq, () async => Response.ok({'ok': true}));
       expect(res.statusCode, 403);
 
-      final allowedReq = _FakeRequest(rawRequest: _FakeHttpRequestWithIp(InternetAddress('192.168.1.51')));
-      final resAllowed = await mw(allowedReq, () async => Response.ok({'ok': true}));
+      final allowedReq = _FakeRequest(
+          rawRequest: _FakeHttpRequestWithIp(InternetAddress('192.168.1.51')));
+      final resAllowed =
+          await mw(allowedReq, () async => Response.ok({'ok': true}));
       expect(resAllowed.statusCode, 200);
     });
   });
@@ -1090,7 +1124,8 @@ void main() {
     test('returns 304 when If-None-Match matches ETag', () async {
       final mw = etag();
       final initialReq = _FakeRequest();
-      final initialRes = await mw(initialReq, () async => Response.ok('some content'));
+      final initialRes =
+          await mw(initialReq, () async => Response.ok('some content'));
       final generatedEtag = initialRes.headers['etag']!;
 
       final condReq = _FakeRequest(headers: {'if-none-match': generatedEtag});
@@ -1104,7 +1139,8 @@ void main() {
   // ─── Compression middleware ──────────────────────────────────
 
   group('Compression middleware', () {
-    test('compresses with gzip if client accepts gzip and body >= minBytes', () async {
+    test('compresses with gzip if client accepts gzip and body >= minBytes',
+        () async {
       final mw = compress(minBytes: 20);
       final largeString = 'a' * 100;
       final req = _FakeRequest(headers: {'accept-encoding': 'gzip, deflate'});
@@ -1131,7 +1167,8 @@ void main() {
       expect(res, isNot(isA<StreamResponse>()));
     });
 
-    test('compressed body survives an outer middleware (helmet before compress)',
+    test(
+        'compressed body survives an outer middleware (helmet before compress)',
         () async {
       final outer = helmet();
       final inner = compress(minBytes: 20);
@@ -1245,7 +1282,13 @@ void main() {
           () async => Response.ok('ok'),
         );
 
-    for (final wrong in <Object>[42, 1.5, true, ['a'], {'a': 1}]) {
+    for (final wrong in <Object>[
+      42,
+      1.5,
+      true,
+      ['a'],
+      {'a': 1}
+    ]) {
       test('refuses ${wrong.runtimeType} for a required field', () async {
         final res = await run({'name': wrong});
         expect(res.statusCode, 422);
@@ -1359,12 +1402,14 @@ void main() {
       });
       expect(res.statusCode, 422);
       final errors = (jsonDecode(res.body) as Map)['errors'] as Map;
-      expect(errors.keys, unorderedEquals([
-        'address.city',
-        'address.zip',
-        'scores[1]',
-        'scores[2]',
-      ]));
+      expect(
+          errors.keys,
+          unorderedEquals([
+            'address.city',
+            'address.zip',
+            'scores[1]',
+            'scores[2]',
+          ]));
     });
 
     test('a nested value of the wrong type is an error, not a crash', () async {
@@ -1389,9 +1434,7 @@ void main() {
             handler: _ok,
             middlewares: [
               validate(BodySchema({
-                'name': Field.string()
-                    .matches(RegExp('</script>'))
-                    .required(),
+                'name': Field.string().matches(RegExp('</script>')).required(),
                 'age': Field.int_().min(18),
                 'tags': Field.list().of(Field.string()),
                 'address': Field.object({'city': Field.string().required()}),
@@ -1450,9 +1493,12 @@ void main() {
   });
 
   group('Server health check', () {
-    test('GET /health returns status ok with uptime and request count', () async {
+    test('GET /health returns status ok with uptime and request count',
+        () async {
       final app = QuadrantServer(
-        routes: [Route.get(path: '/hello', handler: (req) async => Response.ok('hi'))],
+        routes: [
+          Route.get(path: '/hello', handler: (req) async => Response.ok('hi'))
+        ],
         healthCheck: true,
       );
 
@@ -1460,7 +1506,8 @@ void main() {
       final client = HttpClient();
 
       try {
-        final request = await client.getUrl(Uri.parse('http://localhost:${server.port}/health'));
+        final request = await client
+            .getUrl(Uri.parse('http://localhost:${server.port}/health'));
         final response = await request.close();
         expect(response.statusCode, 200);
         final body = await response.transform(utf8.decoder).join();
@@ -1522,8 +1569,8 @@ void main() {
     Never boom() => throw StateError('boom');
 
     Future<int> get(String path) async {
-      final res = await (await client.getUrl(
-              Uri.parse('http://localhost:${server.port}$path')))
+      final res = await (await client
+              .getUrl(Uri.parse('http://localhost:${server.port}$path')))
           .close();
       await res.drain<void>();
       return res.statusCode;
@@ -1600,8 +1647,8 @@ void main() {
         address: InternetAddress.loopbackIPv4,
       );
       addTearDown(() => app.close(force: true));
-      final res = await (await client.get('127.0.0.1', other.port, '/u/%FF'))
-          .close();
+      final res =
+          await (await client.get('127.0.0.1', other.port, '/u/%FF')).close();
       await res.drain<void>();
       expect(res.statusCode, 400);
     });
@@ -1637,8 +1684,8 @@ void main() {
           Route.post(path: '/', handler: _ok, middlewares: [parser]),
         ]);
         final server = await app.listen(port: 0);
-        final socket = await Socket.connect(
-            InternetAddress.loopbackIPv4, server.port);
+        final socket =
+            await Socket.connect(InternetAddress.loopbackIPv4, server.port);
         try {
           socket.write('POST / HTTP/1.1\r\nHost: x\r\n'
               'Content-Type: $contentType\r\n$headersAndStart');
@@ -1747,7 +1794,8 @@ void main() {
         'contents';
 
     test('a complete body reaches the handler', () async {
-      final (status, body) = await post('/upload', '$field$fileStart\r\n--b--\r\n');
+      final (status, body) =
+          await post('/upload', '$field$fileStart\r\n--b--\r\n');
       expect(status, 200);
       expect(jsonDecode(body), {
         'files': ['contents'],
@@ -1898,8 +1946,8 @@ class _NullHttpRequest implements HttpRequest {
   _NullHttpRequest._();
 
   @override
-  dynamic noSuchMethod(Invocation i) =>
-      throw UnsupportedError('HttpRequest.${i.memberName} not available in tests');
+  dynamic noSuchMethod(Invocation i) => throw UnsupportedError(
+      'HttpRequest.${i.memberName} not available in tests');
 }
 
 class _FakeHttpRequestWithIp extends _NullHttpRequest {

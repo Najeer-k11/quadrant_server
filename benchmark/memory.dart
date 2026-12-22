@@ -63,8 +63,8 @@ Future<void> _serve(ServerEngine engine) async {
       Route.get(
         path: '/download',
         handler: (req) async => StreamResponse(
-          stream: Stream.fromIterable(
-              List.generate(64, (_) => Uint8List(65536))),
+          stream:
+              Stream.fromIterable(List.generate(64, (_) => Uint8List(65536))),
           headers: {'content-length': '${64 * 65536}'},
         ),
       ),

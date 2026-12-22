@@ -87,7 +87,8 @@ Middleware rateLimit({
     final link = currentClusterLink;
     final decision = link == null
         ? local.check(key)
-        : await link.rateCheck(limiterId, maxRequests, windowMs, maxKeys, key) ??
+        : await link.rateCheck(
+                limiterId, maxRequests, windowMs, maxKeys, key) ??
             local.check(key);
 
     final resetSeconds = (decision.resetAtMs / 1000).ceil();

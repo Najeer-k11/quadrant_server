@@ -38,12 +38,13 @@ import '../core/request.dart';
 Middleware helmet({
   String? contentTypeOptions = 'nosniff',
   String? frameOptions = 'SAMEORIGIN',
+
   /// Set to `'0'` (the default) to disable the legacy XSS auditor.
   /// Modern best practice is to rely on CSP instead.
   String? xssProtection = '0',
   String? referrerPolicy = 'strict-origin-when-cross-origin',
-  String? permissionsPolicy =
-      'geolocation=(), camera=(), microphone=()',
+  String? permissionsPolicy = 'geolocation=(), camera=(), microphone=()',
+
   /// HTTP Strict Transport Security. Set to `null` on HTTP-only servers.
   String? hsts = 'max-age=15552000; includeSubDomains',
   String? crossOriginOpenerPolicy = 'same-origin',

@@ -34,8 +34,8 @@ Middleware compress({int minBytes = 512}) {
 
     // Check if the client accepts gzip.
     final acceptEncoding = req.headers['accept-encoding'] ?? '';
-    final acceptsGzip = acceptEncoding.contains('gzip') ||
-        acceptEncoding.contains('*');
+    final acceptsGzip =
+        acceptEncoding.contains('gzip') || acceptEncoding.contains('*');
 
     if (!acceptsGzip) return response;
 

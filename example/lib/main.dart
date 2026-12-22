@@ -80,8 +80,7 @@ Future<int> _healthCheck(int port) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 3);
   try {
     final request = await client.get('127.0.0.1', port, '/health');
-    final response =
-        await request.close().timeout(const Duration(seconds: 3));
+    final response = await request.close().timeout(const Duration(seconds: 3));
     await response.drain<void>();
     return response.statusCode == 200 ? 0 : 1;
   } catch (error) {

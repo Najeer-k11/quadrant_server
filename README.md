@@ -21,7 +21,7 @@ final app = QuadrantServer(
 ## New in 2.7.2
 
 - **Faster:** `ServerEngine.quadrant` serves 8% more requests per second than 2.7.1 on average, and up to 14% more with middleware.
-- **About 3× shelf and 3.7× Dart Frog** in requests per second. See [Compared with other frameworks](#compared-with-other-frameworks).
+- **About 3× shelf and 3.7× Dart Frog** in requests per second, with the optional Quadrant engine (`ServerEngine.quadrant`). See [Compared with other frameworks](#compared-with-other-frameworks).
 - **Fixed:** a request whose path is not a valid URI, such as `//[`, no longer hangs. It now gets a `400`.
 
 There are no API changes, so upgrading needs no code changes. The full list is in the [changelog](https://pub.dev/packages/quadrant_server/changelog).

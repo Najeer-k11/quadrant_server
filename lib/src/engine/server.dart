@@ -118,8 +118,7 @@ class EngineServer extends Stream<HttpRequest> implements HttpServer {
 
   void _updateDate() {
     if (!options.dateHeader) return;
-    _dateLine =
-        latin1.encode('date: ${HttpDate.format(DateTime.now())}\r\n');
+    _dateLine = latin1.encode('date: ${HttpDate.format(DateTime.now())}\r\n');
   }
 
   /// Answers `503` on a connection over [EngineOptions.maxConnections] and
@@ -173,8 +172,7 @@ class EngineServer extends Stream<HttpRequest> implements HttpServer {
   /// [defaultResponseHeaders], each encoded once until they change.
   List<_EncodedHeader> _encodedDefaults() {
     final cached = _defaultsCache;
-    if (cached != null &&
-        _defaultsVersion == defaultResponseHeaders._version) {
+    if (cached != null && _defaultsVersion == defaultResponseHeaders._version) {
       return cached;
     }
     final encoded = <_EncodedHeader>[];

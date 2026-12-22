@@ -19,9 +19,8 @@ import 'package:quadrant_server/quadrant_server.dart';
 
 Future<void> main(List<String> args) async {
   if (args.isNotEmpty && args.first == 'server') {
-    return _serve(args[1] == 'quadrant'
-        ? ServerEngine.quadrant
-        : ServerEngine.dartIo);
+    return _serve(
+        args[1] == 'quadrant' ? ServerEngine.quadrant : ServerEngine.dartIo);
   }
   final seconds = int.parse(_option(args, 'seconds') ?? '120');
   final engine = _option(args, 'engine') ?? 'quadrant';
@@ -52,13 +51,21 @@ Future<void> _serve(ServerEngine engine) async {
       idleTimeout: Duration(seconds: 10),
       dateHeader: true,
     ),
-    middlewares: [requestId(), helmet(), cors(), bodyParser(maxBodyBytes: 1 << 20)],
+    middlewares: [
+      requestId(),
+      helmet(),
+      cors(),
+      bodyParser(maxBodyBytes: 1 << 20)
+    ],
     routes: [
       Route.get(path: '/', handler: (req) async => Response.text('hello')),
-      Route.get(path: '/stats', handler: (req) async {
-        final info = server.connectionsInfo();
-        return Response.ok({'connections': info.total, 'active': info.active});
-      }),
+      Route.get(
+          path: '/stats',
+          handler: (req) async {
+            final info = server.connectionsInfo();
+            return Response.ok(
+                {'connections': info.total, 'active': info.active});
+          }),
       Route.get(
         path: '/json/:id',
         handler: (req) async =>
@@ -84,8 +91,8 @@ Future<void> _serve(ServerEngine engine) async {
       Route.get(
         path: '/download',
         handler: (req) async => StreamResponse(
-          stream: Stream.fromIterable(
-              List.generate(16, (_) => Uint8List.sublistView(_megabyte, 0, 65536))),
+          stream: Stream.fromIterable(List.generate(
+              16, (_) => Uint8List.sublistView(_megabyte, 0, 65536))),
           headers: {'content-length': '${16 * 65536}'},
         ),
       ),
@@ -163,7 +170,8 @@ Future<bool> _run(int seconds, String engine, Set<String>? only) async {
     rss.add(_rssKb(server.pid));
   });
 
-  Future<void> loop(String kind, int workers, Future<void> Function(Random) body) {
+  Future<void> loop(
+      String kind, int workers, Future<void> Function(Random) body) {
     if (only != null && !only.contains(kind)) return Future.value();
     return Future.wait([
       for (var w = 0; w < workers; w++)
@@ -193,7 +201,8 @@ Future<bool> _run(int seconds, String engine, Set<String>? only) async {
     loop('get', 16, (random) async {
       final id = random.nextInt(1 << 20);
       final response =
-          await (await client.getUrl(base.resolve('/json/$id?q=x%20y'))).close();
+          await (await client.getUrl(base.resolve('/json/$id?q=x%20y')))
+              .close();
       final body = await response.transform(utf8.decoder).join();
       _expect(response.statusCode == 200, 'status ${response.statusCode}');
       _expect(body == '{"id":"$id","q":"x y"}', body);
@@ -213,7 +222,8 @@ Future<bool> _run(int seconds, String engine, Set<String>? only) async {
       final request = await client.postUrl(base.resolve('/count'));
       request.headers.chunkedTransferEncoding = true;
       for (var sent = 0; sent < size; sent += 65536) {
-        request.add(Uint8List.sublistView(_megabyte, 0, min(65536, size - sent)));
+        request
+            .add(Uint8List.sublistView(_megabyte, 0, min(65536, size - sent)));
       }
       final response = await request.close();
       final body = await response.transform(utf8.decoder).join();
@@ -255,7 +265,8 @@ Future<bool> _run(int seconds, String engine, Set<String>? only) async {
       }
     }),
     loop('sse', 4, (random) async {
-      final response = await (await client.getUrl(base.resolve('/sse'))).close();
+      final response =
+          await (await client.getUrl(base.resolve('/sse'))).close();
       final want = 1 + random.nextInt(10);
       var events = 0;
       await for (final line
@@ -283,7 +294,8 @@ Future<bool> _run(int seconds, String engine, Set<String>? only) async {
       final socket = await _connect(port);
       final request = latin1.encode('POST /echo HTTP/1.1\r\nHost: x\r\n'
           'Content-Type: application/json\r\nContent-Length: 1000\r\n\r\n{"a":');
-      socket.add(Uint8List.sublistView(request, 0, random.nextInt(request.length)));
+      socket.add(
+          Uint8List.sublistView(request, 0, random.nextInt(request.length)));
       await socket.flush();
       await Future<void>.delayed(Duration(milliseconds: random.nextInt(20)));
       socket.destroy();
@@ -294,7 +306,8 @@ Future<bool> _run(int seconds, String engine, Set<String>? only) async {
       final received = BytesBuilder();
       final done = Completer<void>();
       socket.listen(received.add, onDone: done.complete, onError: (_) {});
-      for (final byte in latin1.encode('GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n')) {
+      for (final byte in latin1
+          .encode('GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n')) {
         socket.add([byte]);
         await Future<void>.delayed(const Duration(milliseconds: 20));
       }
@@ -307,13 +320,17 @@ Future<bool> _run(int seconds, String engine, Set<String>? only) async {
       final done = Completer<void>();
       final received = BytesBuilder();
       socket.listen(received.add, onDone: done.complete, onError: (_) {});
-      socket.add(List.generate(1 + random.nextInt(2000), (_) => random.nextInt(256)));
+      socket.add(
+          List.generate(1 + random.nextInt(2000), (_) => random.nextInt(256)));
       socket.add(latin1.encode('\r\n\r\n'));
       await done.future;
       final text = latin1.decode(received.takeBytes());
       // Refused, or closed without a word; never a 2xx or a 5xx.
-      _expect(text.isEmpty || RegExp(r'^HTTP/1\.1 4\d\d ').hasMatch(text) ||
-          text.startsWith('HTTP/1.1 505'), 'garbage got: ${text.split('\r\n').first}');
+      _expect(
+          text.isEmpty ||
+              RegExp(r'^HTTP/1\.1 4\d\d ').hasMatch(text) ||
+              text.startsWith('HTTP/1.1 505'),
+          'garbage got: ${text.split('\r\n').first}');
     }),
   ]);
   sampler.cancel();
@@ -364,7 +381,8 @@ Future<bool> _run(int seconds, String engine, Set<String>? only) async {
     print('    e.g. $example');
   }
   print('  client out of ports ${stats.outOfPorts} (skipped, not the server)');
-  print('  RSS              ${middle ~/ 1024} MB mid-run, ${end ~/ 1024} MB at the end '
+  print(
+      '  RSS              ${middle ~/ 1024} MB mid-run, ${end ~/ 1024} MB at the end '
       '(${growth.toStringAsFixed(1)}%), peak ${rss.reduce(max) ~/ 1024} MB');
   print('  server alive     $alive (process running: $processAlive)');
   print('  connections left open after idle: $leftOpen (1 is this check)');
@@ -390,7 +408,8 @@ void _expect(bool condition, Object detail) {
 int _rssKb(int pid) {
   try {
     final status = File('/proc/$pid/status').readAsStringSync();
-    return int.parse(RegExp(r'VmRSS:\s+(\d+) kB').firstMatch(status)!.group(1)!);
+    return int.parse(
+        RegExp(r'VmRSS:\s+(\d+) kB').firstMatch(status)!.group(1)!);
   } catch (_) {
     return 0;
   }

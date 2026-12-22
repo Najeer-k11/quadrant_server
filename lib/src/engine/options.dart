@@ -59,7 +59,8 @@ class EngineOptions {
     this.maxHeaderCount = 100,
     this.dateHeader = false,
   })  : assert(maxConnections == null || maxConnections > 0),
-        assert(maxRequestsPerConnection == null || maxRequestsPerConnection > 0),
+        assert(
+            maxRequestsPerConnection == null || maxRequestsPerConnection > 0),
         assert(maxHeaderBytes > 0),
         assert(maxHeaderCount > 0);
 }

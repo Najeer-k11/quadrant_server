@@ -289,14 +289,16 @@ class QuadrantServer {
     // ignore: avoid_print
     print('│  REST routes   ${routes.length} registered${' ' * routePad}│');
     // ignore: avoid_print
-    print('│  WS routes     ${webSocketRoutes.length} registered${' ' * wsPad}│');
+    print(
+        '│  WS routes     ${webSocketRoutes.length} registered${' ' * wsPad}│');
     if (docs) {
       // ignore: avoid_print
       print('│  Docs          $url/quadrant_docs       │');
     }
     if (healthCheck) {
       // ignore: avoid_print
-      print('│  Health        $url$healthCheckPath${' ' * (26 - healthCheckPath.length)}│');
+      print(
+          '│  Health        $url$healthCheckPath${' ' * (26 - healthCheckPath.length)}│');
     }
     // ignore: avoid_print
     print('└─────────────────────────────────────────┘');
@@ -327,8 +329,7 @@ class QuadrantServer {
 
       // Built-in health check — intercept before router.
       if (healthCheck && method == 'GET' && path == healthCheckPath) {
-        final uptime =
-            DateTime.now().difference(_startTime).inSeconds;
+        final uptime = DateTime.now().difference(_startTime).inSeconds;
         final memMb =
             (ProcessInfo.currentRss / (1024 * 1024)).toStringAsFixed(1);
         final link = currentClusterLink;
@@ -380,9 +381,8 @@ class QuadrantServer {
             ),
             request,
             httpRequest,
-            routeMiddlewares: method == 'OPTIONS'
-                ? _preflightMiddlewares(routes)
-                : const [],
+            routeMiddlewares:
+                method == 'OPTIONS' ? _preflightMiddlewares(routes) : const [],
           );
           return;
 
@@ -447,8 +447,8 @@ class QuadrantServer {
   }
 
   /// The [Request] handlers and middlewares see, built once per request.
-  Request _newRequest(HttpRequest raw, String method, String path,
-      Map<String, String> params) {
+  Request _newRequest(
+      HttpRequest raw, String method, String path, Map<String, String> params) {
     final request = buildRequest(raw, method, path, params);
     scopeOf(request).sseTracker = _sseTracker;
     return request;
@@ -729,8 +729,7 @@ class QuadrantServer {
         // Not write(): without a charset in the content-type, it encodes as
         // Latin-1, which corrupts JSON and throws on most of Unicode.
         final charset = httpResponse.headers.contentType?.charset;
-        final encoding =
-            charset == null ? null : Encoding.getByName(charset);
+        final encoding = charset == null ? null : Encoding.getByName(charset);
         httpResponse.add((encoding ?? utf8).encode(response.body));
       }
 

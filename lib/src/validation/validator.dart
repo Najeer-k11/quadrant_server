@@ -228,8 +228,7 @@ class DoubleField extends Field {
         _max = max,
         super._();
 
-  DoubleField required() =>
-      DoubleField._(required: true, min: _min, max: _max);
+  DoubleField required() => DoubleField._(required: true, min: _min, max: _max);
   DoubleField min(double n) =>
       DoubleField._(required: _isRequired, min: n, max: _max);
   DoubleField max(double n) =>
@@ -465,7 +464,8 @@ class BodySchema {
 Middleware validate(BodySchema schema, {String contextKey = 'validated'}) {
   Future<Response> middleware(Request req, Next next) async {
     final body = req.body;
-    final data = body is Map ? body as Map<String, dynamic> : <String, dynamic>{};
+    final data =
+        body is Map ? body as Map<String, dynamic> : <String, dynamic>{};
     final errors = <String, String>{};
 
     schema.fields.forEach((name, field) {
@@ -516,8 +516,7 @@ Map<String, dynamic> _objectSchema(Map<String, Field> fields) {
     'type': 'object',
     if (required.isNotEmpty) 'required': required,
     'properties': {
-      for (final entry in fields.entries)
-        entry.key: entry.value.toJsonSchema(),
+      for (final entry in fields.entries) entry.key: entry.value.toJsonSchema(),
     },
   };
 }

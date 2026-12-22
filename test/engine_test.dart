@@ -258,7 +258,8 @@ void main() {
       final bytes = BytesBuilder();
       final done = Completer<void>();
       socket.listen(bytes.add, onDone: done.complete);
-      socket.write('GET /cased HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n');
+      socket
+          .write('GET /cased HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n');
       await done.future.timeout(_limit);
       final raw = bytes.takeBytes();
       // All of it, ë included, rather than a mix a client cannot decode.
@@ -267,8 +268,8 @@ void main() {
     });
 
     test('a content-length that is not a number becomes a 500', () async {
-      final raw = await _exchange(
-          port, 'GET /badlength HTTP/1.1\r\nHost: x\r\n\r\n');
+      final raw =
+          await _exchange(port, 'GET /badlength HTTP/1.1\r\nHost: x\r\n\r\n');
       expect(raw, startsWith('HTTP/1.1 500 '));
       expect(raw, isNot(contains('x-evil')));
     });

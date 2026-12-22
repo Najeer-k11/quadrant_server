@@ -46,13 +46,16 @@ void main() {
     final lines = <String>[];
     final app = QuadrantServer(
       middlewares: [logger(output: lines.add)],
-      routes: [Route.get(path: '/', handler: (req) async => Response.text('ok'))],
+      routes: [
+        Route.get(path: '/', handler: (req) async => Response.text('ok'))
+      ],
     );
     final server = await app.listen(port: 0, address: '127.0.0.1');
     addTearDown(app.close);
     final client = HttpClient();
     addTearDown(client.close);
-    final response = await (await client.get('127.0.0.1', server.port, '/')).close();
+    final response =
+        await (await client.get('127.0.0.1', server.port, '/')).close();
     await response.drain<void>();
     expect(lines, [matches(RegExp(r'^GET / → 200 \(\d+ms\)$'))]);
   });

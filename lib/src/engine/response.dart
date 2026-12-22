@@ -262,8 +262,7 @@ class EngineResponse implements HttpResponse {
     }
 
     if (!noBody) {
-      final declared =
-          contentLength == null ? null : int.parse(contentLength);
+      final declared = contentLength == null ? null : int.parse(contentLength);
       if (declared != null &&
           declared != bodyLength &&
           !(isHead && bodyLength == 0)) {
@@ -835,6 +834,7 @@ class _HeadWriter {
   Uint8List copyFrom(int start) =>
       Uint8List(_length - start)..setRange(0, _length - start, _buffer, start);
 }
+
 final Uint8List _crlf = Uint8List.fromList(const [_cr, _lf]);
 final Uint8List _lastChunk = ascii.encode('0\r\n\r\n');
 final Uint8List _lastChunkAfterData = ascii.encode('\r\n0\r\n\r\n');
