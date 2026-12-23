@@ -629,7 +629,7 @@ QuadrantServer(
 
 Two separate benchmarks, on different machines and versions: compare frameworks within a table, not across the two.
 
-**Across languages.** The [quadrant-benchmark](https://github.com/softpixel-in/quadrant-benchmark/blob/main/benchmark/reports/REPORT.md) suite on a GitHub Actions runner (shared cloud VM), with quadrant_server 2.7.1 from pub.dev. Every server gets the same 2 CPUs and 2 workers. The score is the geometric mean of the median req/s over 6 scenarios (plain text, JSON, route params, query params, a JSON body, middleware) and 5 connection counts (10 to 500):
+**Across languages.** The [quadrant-benchmark](https://github.com/Najeer-k11/quadrant-benchmark/blob/main/benchmark/reports/REPORT.md) suite on a GitHub Actions runner (shared cloud VM), with quadrant_server 2.7.1 from pub.dev. Every server gets the same 2 CPUs and 2 workers. The score is the geometric mean of the median req/s over 6 scenarios (plain text, JSON, route params, query params, a JSON body, middleware) and 5 connection counts (10 to 500):
 
 | # | Framework | Language | Score (req/s) | P99 at 100 connections | Memory idle / peak |
 |--:|---|---|--:|--:|--:|
@@ -794,5 +794,4 @@ Update the version in both `pubspec.yaml` and `lib/src/core/version.dart`; a tes
 
 MIT
 
-Made by [softpixel](https://softpixel.in), an app and web studio in Hyderabad.
-Read how quadrant_server was built in the [case study](https://softpixel.in/work/quadrant-server/).
+Made by [Najeer](https://github.com/Najeer-k11).

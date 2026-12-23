@@ -67,7 +67,7 @@ dart --version
 ## 4. Build the app
 
 ```bash
-git clone https://github.com/softpixel-in/quadrant_server.git ~/quadrant_server
+git clone https://github.com/Najeer-k11/quadrant_server.git ~/quadrant_server
 cd ~/quadrant_server/example
 
 dart pub get --enforce-lockfile
@@ -224,7 +224,7 @@ Rate limit counts are in memory, so a restart resets them. That matters only if 
 Instead of steps 3 to 6, install Docker, then:
 
 ```bash
-git clone https://github.com/softpixel-in/quadrant_server.git ~/quadrant_server
+git clone https://github.com/Najeer-k11/quadrant_server.git ~/quadrant_server
 cd ~/quadrant_server/example
 
 cp deploy/app.env.example .env

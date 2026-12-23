@@ -5,7 +5,7 @@
 
 ## 2.7.3
 
-* The source repository moved to [github.com/softpixel-in/quadrant_server](https://github.com/softpixel-in/quadrant_server). No code changes.
+* The source repository moved to [github.com/Najeer-k11/quadrant_server](https://github.com/Najeer-k11/quadrant_server). No code changes.
 
 ## 2.7.2
 
